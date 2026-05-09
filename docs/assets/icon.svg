@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="wpsqli">
+  <!-- icon: rounded dark square with WP up top + giant injection quote -->
+  <rect x="0" y="0" width="256" height="256" rx="44" ry="44" fill="#0d1117"/>
+  <rect x="6" y="6" width="244" height="244" rx="40" ry="40"
+        fill="none" stroke="#d77a3d" stroke-width="6"/>
+
+  <!-- "WP" label, dim -->
+  <text x="128" y="98"
+        font-family="'JetBrains Mono', 'SF Mono', Menlo, Monaco, Consolas, 'Liberation Mono', monospace"
+        font-size="36" font-weight="700" text-anchor="middle"
+        fill="#8b949e" letter-spacing="6">WP</text>
+
+  <!-- giant accent quote: the SQL injection signature -->
+  <text x="128" y="218"
+        font-family="'JetBrains Mono', 'SF Mono', Menlo, Monaco, Consolas, 'Liberation Mono', monospace"
+        font-size="180" font-weight="900" text-anchor="middle"
+        fill="#d77a3d">'</text>
+</svg>

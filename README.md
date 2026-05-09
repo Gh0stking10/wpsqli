@@ -1,6 +1,16 @@
-# wpsqli
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/logo-light.svg">
+    <img alt="wpsqli — WordPress SQL Injection Toolkit" src="docs/assets/logo-dark.svg" width="600">
+  </picture>
+</p>
 
-**By [Christ Jalabi](#author)** — security research project, MIT-licensed.
+<p align="center">
+  <strong>By <a href="#author">Christ Jalabi</a></strong> &nbsp;·&nbsp;
+  Security research project &nbsp;·&nbsp;
+  MIT-licensed
+</p>
 
 > **A WordPress SQL injection toolkit with a CLI, a one-shot end-to-end pipeline, and a web dashboard. Includes a deliberately-vulnerable companion plugin so you can exercise the whole chain offline.**
 
