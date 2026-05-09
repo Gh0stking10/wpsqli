@@ -1,0 +1,40 @@
+{
+  "command": "wpsqli pwn",
+  "target": {
+    "url": "http://127.0.0.1:8080/wp-admin/admin-ajax.php?action=labvuln_lookup&id=1",
+    "param": "id",
+    "method": "GET"
+  },
+  "started": "2026-05-08T09:43:43",
+  "phases": [
+    {
+      "name": "scan",
+      "ok": true,
+      "duration_s": 0.0,
+      "summary": "skipped (--skip-recon)",
+      "artifact": null
+    },
+    {
+      "name": "enum",
+      "ok": true,
+      "duration_s": 0.0,
+      "summary": "skipped (--skip-recon)",
+      "artifact": null
+    },
+    {
+      "name": "detect",
+      "ok": true,
+      "duration_s": 29.96,
+      "summary": "2 findings: ['boolean', 'error']",
+      "artifact": "examples/pwn-labvuln/detect.json"
+    },
+    {
+      "name": "exploit",
+      "ok": true,
+      "duration_s": 3.27,
+      "summary": "union OK, keys=['column_count', 'context', 'reflected_column', 'mysql_version', 'mysql_user', 'current_db', 'wp_users_dump']",
+      "artifact": "examples/pwn-labvuln/exploit_wp_users.json"
+    }
+  ],
+  "finished": "2026-05-08T09:44:16"
+}

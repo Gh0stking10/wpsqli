@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>wpsqli — dashboard</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <h1><span class="brand">wpsqli</span> <span class="sub">— dashboard</span></h1>
+  <div class="meta">runs root: <code>{{ runs_root }}</code></div>
+</header>
+
+<main>
+  <!-- ============ How this works ============ -->
+  <section class="panel intro">
+    <h2>How this works <span class="small">— what each run does</span></h2>
+    <p class="intro-text">
+      This dashboard is a thin wrapper around <code>wpsqli pwn</code>. When you click
+      <strong>▶ run pwn</strong>, the server kicks the CLI as a subprocess against the
+      URL you provide. Every run drops its artifacts in a per-run directory under
+      <code>{{ runs_root }}</code> and the run page polls for live progress.
+    </p>
+    <ol class="phases-list">
+      <li>
+        <strong>scan</strong> &nbsp;—&nbsp;
+        <span class="dim">fingerprints the target: WordPress version, theme, PHP
+        version, REST status, info-leak files. Output:</span>
+        <code>scan.json</code>
+      </li>
+      <li>
+        <strong>enum</strong> &nbsp;—&nbsp;
+        <span class="dim">enumerates installed plugins/themes, attempts REST user
+        listing and <code>/?author=N</code> brute. Output:</span>
+        <code>enum.json</code>
+      </li>
+      <li>
+        <strong>detect</strong> &nbsp;—&nbsp;
+        <span class="dim">fires payloads tagged ERROR/BOOLEAN/UNION/TIME at the
+        chosen parameter; reports anything that triggers SQL evidence. Output:</span>
+        <code>detect.json</code>
+      </li>
+      <li>
+        <strong>exploit</strong> &nbsp;—&nbsp;
+        <span class="dim">multi-context UNION probe → column count → reflected
+        column → dumps <code>--dump</code> with the requested <code>--columns</code>.
+        Output:</span>
+        <code>exploit_&lt;table&gt;.json</code>
+      </li>
+    </ol>
+    <p class="intro-text">
+      The full run also writes <code>playbook.json</code> (per-phase outcome record)
+      and an auto-rendered <code>REPORT.md</code>. <strong>Pass <code>--skip-recon</code></strong>
+      (the checkbox below) to skip phases 1-2 and only run detect + exploit — useful
+      when you've already done recon and just want the chain.
+    </p>
+    <p class="hint">
+      <strong>No target to test against?</strong> Drop the bundled
+      <code>lab/labvuln/labvuln.php</code> plugin into a local WordPress install
+      (see <code>lab/README.md</code> in the repo). The fields below are pre-filled
+      with the labvuln endpoint.
+    </p>
+  </section>
+
+  <!-- ============ Launch form ============ -->
+  <section class="panel">
+    <h2>Launch a run</h2>
+    <form id="launch" autocomplete="off">
+
+      <label>
+        Target URL
+        <input name="url" required size="80"
+               value="http://127.0.0.1:8080/wp-admin/admin-ajax.php?action=labvuln_lookup&id=1">
+        <span class="field-help">
+          The full URL including any query params. Don't strip <code>?action=…</code> — those
+          gate the handler. The detect phase respects this URL verbatim.
+        </span>
+      </label>
+
+      <div class="row">
+        <label>
+          Param
+          <input name="param" value="id">
+          <span class="field-help">Which query parameter is vulnerable.</span>
+        </label>
+
+        <label>
+          Method
+          <select name="method"><option>GET</option><option>POST</option></select>
+          <span class="field-help">HTTP method. Most WP SQLi is GET.</span>
+        </label>
+
+        <label>
+          Dump table
+          <input name="dump" value="wp_users">
+          <span class="field-help">Table to extract on a successful UNION lock.</span>
+        </label>
+      </div>
+
+      <label>
+        Columns
+        <input name="columns" value="user_login,user_pass,user_email" size="60">
+        <span class="field-help">
+          Comma-separated columns from the dump table. <code>user_login,user_pass,user_email</code>
+          gets you the admin row + hash + email in one shot.
+        </span>
+      </label>
+
+      <label class="check">
+        <input type="checkbox" name="skip_recon">
+        <span>skip scan/enum (faster — runs detect + exploit only, ~30 s vs ~2 min)</span>
+      </label>
+
+      <button type="submit">▶ run pwn</button>
+      <span id="status" class="status"></span>
+    </form>
+  </section>
+
+  <!-- ============ Past runs ============ -->
+  <section class="panel">
+    <h2>Past runs <span class="small">click ID to open the run page</span></h2>
+    {% if runs %}
+    <table class="runs">
+      <thead>
+        <tr>
+          <th>ID</th><th>Started</th><th>Target</th>
+          <th>Status</th><th>Phases</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for r in runs %}
+        <tr>
+          <td><a href="{{ url_for('run_detail', run_id=r.id) }}"><code>{{ r.id }}</code></a></td>
+          <td>{{ r.started or '—' }}</td>
+          <td><code class="trunc">{{ r.target.url if r.target else '—' }}</code></td>
+          <td><span class="badge {{ r.status }}">{{ r.status }}</span></td>
+          <td>{{ r.phases_done }}/4</td>
+          <td><button class="del" data-run="{{ r.id }}">delete</button></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="empty">No runs yet — kick one off above.</p>
+    {% endif %}
+  </section>
+</main>
+
+<footer class="credit">
+  wpsqli &nbsp;—&nbsp; built by <strong>Christ Jalabi</strong> &nbsp;·&nbsp; MIT-licensed
+</footer>
+
+<script>
+document.getElementById('launch').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const status = document.getElementById('status');
+  status.textContent = 'starting…';
+  const r = await fetch('/run', { method: 'POST', body: fd });
+  const j = await r.json();
+  if (j.error) { status.textContent = 'error: ' + j.error; return; }
+  status.textContent = 'launched ' + j.run_id;
+  window.location = '/run/' + j.run_id;
+});
+
+document.querySelectorAll('.del').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    if (!confirm('Delete run ' + btn.dataset.run + '?')) return;
+    await fetch('/run/' + btn.dataset.run + '/delete', { method: 'POST' });
+    location.reload();
+  });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>wpsqli — run {{ run_id }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <h1>
+    <a href="{{ url_for('index') }}" class="back">← dashboard</a>
+    <span class="brand">wpsqli</span>
+    <span class="sub">— run <code>{{ run_id }}</code></span>
+  </h1>
+  <div class="meta">artifacts dir: <code>{{ runs_root }}/{{ run_id }}</code></div>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>Phase progress <span id="status-badge" class="badge running">running</span>
+      <span class="small">— polled every 1.5 s from <code>playbook.json</code></span>
+    </h2>
+    <table class="phases" id="phases">
+      <thead><tr><th>#</th><th>Phase</th><th>OK</th><th>Duration</th><th>Summary</th><th>Artifact</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="hint">
+      Phases appear here as the <code>wpsqli pwn</code> subprocess writes them.
+      <strong>scan</strong> + <strong>enum</strong> show "skipped" if you ticked
+      the <code>--skip-recon</code> box. <strong>detect</strong> writes findings
+      to <code>detect.json</code>. <strong>exploit</strong> attempts UNION first;
+      a successful column-count probe + dump means full table extraction.
+    </p>
+  </section>
+
+  <section class="panel">
+    <h2>Live log <span class="small">— raw stdout from <code>run.log</code></span></h2>
+    <pre id="log" class="log">(waiting…)</pre>
+  </section>
+
+  <section class="panel">
+    <h2>Artifacts <span class="small">— click a filename to download</span></h2>
+    <ul id="artifacts" class="artifacts"></ul>
+    <p class="hint">
+      <code>detect.json</code> = which payloads triggered.
+      <code>exploit_&lt;table&gt;.json</code> = extraction result with the dump.
+      <code>playbook.json</code> = canonical per-phase record.
+      <code>REPORT.md</code> = auto-rendered summary.
+      <code>run.log</code> = full subprocess stdout/stderr.
+    </p>
+  </section>
+
+  <section class="panel">
+    <h2>Report
+      <a id="report-link" href="{{ url_for('run_report', run_id=run_id) }}"
+         target="_blank" class="small">open in new tab →</a>
+    </h2>
+    <iframe id="report-frame"
+            src="{{ url_for('run_report', run_id=run_id) }}"
+            class="report"></iframe>
+  </section>
+</main>
+
+<footer class="credit">
+  wpsqli &nbsp;—&nbsp; built by <strong>Christ Jalabi</strong> &nbsp;·&nbsp; MIT-licensed
+</footer>
+
+<script>
+const RUN = "{{ run_id }}";
+let lastLog = "";
+let finished = false;
+
+async function poll() {
+  try {
+    const sr = await fetch(`/run/${RUN}/status`);
+    const s = await sr.json();
+
+    // Status badge
+    const badge = document.getElementById("status-badge");
+    badge.className = "badge " + (s.meta.status || "unknown");
+    badge.textContent = s.meta.status || "unknown";
+
+    // Phases table
+    const tbody = document.querySelector("#phases tbody");
+    tbody.innerHTML = "";
+    const phases = (s.playbook && s.playbook.phases) || [];
+    phases.forEach((p, i) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${i + 1}</td>
+        <td><code>${p.name}</code></td>
+        <td>${p.ok ? "✓" : "✗"}</td>
+        <td>${p.duration_s}s</td>
+        <td>${escapeHtml(p.summary || "")}</td>
+        <td>${p.artifact ? `<a href="/run/${RUN}/artifact/${basename(p.artifact)}">${basename(p.artifact)}</a>` : "—"}</td>`;
+      tbody.appendChild(tr);
+    });
+
+    // Artifacts
+    const ul = document.getElementById("artifacts");
+    ul.innerHTML = "";
+    s.artifacts.forEach(name => {
+      const li = document.createElement("li");
+      li.innerHTML = `<a href="/run/${RUN}/artifact/${name}">${name}</a>`;
+      ul.appendChild(li);
+    });
+
+    // Live log
+    const lr = await fetch(`/run/${RUN}/log`);
+    const txt = await lr.text();
+    if (txt !== lastLog) {
+      const el = document.getElementById("log");
+      el.textContent = txt || "(empty)";
+      el.scrollTop = el.scrollHeight;
+      lastLog = txt;
+    }
+
+    // Reload report iframe once on finish
+    if (s.meta.status === "finished" && !finished) {
+      finished = true;
+      document.getElementById("report-frame").contentWindow.location.reload();
+    }
+  } catch (e) {
+    console.error("poll error", e);
+  }
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c =>
+    ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function basename(p) { return p.split("/").pop(); }
+
+poll();
+const timer = setInterval(() => {
+  poll();
+  if (finished) clearInterval(timer);
+}, 1500);
+</script>
+</body>
+</html>
